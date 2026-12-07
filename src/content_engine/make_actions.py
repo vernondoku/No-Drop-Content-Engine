@@ -282,6 +282,26 @@ def _drive_id(f: dict[str, Any], brands: dict[str, dict[str, Any]]) -> str | Non
     return (brands.get(f.get("Brand ID") or "") or {}).get("default_drive_id")
 
 
+def _seconds(value: Any) -> int | None:
+    """Clip length as whole seconds: a number (Airtable duration fields arrive as seconds)
+    or text like "2:33" / "0:02:33". Empty or unreadable gives None (fail closed)."""
+    if value in (None, ""):
+        return None
+    if isinstance(value, (int, float)):
+        return int(round(value))
+    parts = str(value).strip().split(":")
+    try:
+        nums = [float(p) for p in parts]
+    except ValueError:
+        return None
+    if len(nums) > 3:
+        return None
+    total = 0.0
+    for n in nums:
+        total = total * 60 + n
+    return int(round(total))
+
+
 def _intake_and_draft(inp: dict[str, Any], brands: dict[str, dict[str, Any]]) -> dict[str, Any]:
     """Scenario A in one call. `request` is the Intake Requests record ({id, fields}) and
     `assets` the Assets rows for its Drive file. Marks the request Processed with the result."""
@@ -290,9 +310,12 @@ def _intake_and_draft(inp: dict[str, Any], brands: dict[str, dict[str, Any]]) ->
     f["Brand ID"] = (f.get("Brand ID") or "").strip().lower() or None  # brand IDs are lowercase
     f["Drive File ID"], f["Drive ID"] = _file_id(f), _drive_id(f, brands)
     drive_file = None
-    if f.get("Duration Sec") not in (None, ""):
+    secs = _seconds(f.get("Duration Sec"))
+    if secs is None:
+        secs = _seconds(f.get("Length"))
+    if secs is not None:
         drive_file = {"drive_id": f.get("Drive ID"), "file_id": f.get("Drive File ID"),
-                      "duration_sec": int(f["Duration Sec"])}
+                      "duration_sec": secs}
     outbox = _StagingOutbox(None)
     eng, client, cfgs = _engine(inp, brands, {ASSETS: inp.get("assets")}, drive_file, outbox)
     ok, reasons, result = True, [], {}

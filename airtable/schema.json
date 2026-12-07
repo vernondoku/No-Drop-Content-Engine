@@ -450,6 +450,17 @@
         {
           "name": "Source",
           "type": "singleLineText"
+        },
+        {
+          "name": "Length",
+          "type": "duration",
+          "options": {
+            "durationFormat": "h:mm:ss"
+          }
+        },
+        {
+          "name": "Clip Length",
+          "type": "formula"
         }
       ]
     }

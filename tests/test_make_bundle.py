@@ -307,6 +307,17 @@ class CombinedActions(unittest.TestCase):
         a = self.scenario_a(rid)
         self.assertTrue(a["ok"], a)
 
+    def test_length_in_minutes_and_seconds(self):
+        for length in ("2:33", 153, "0:02:33"):
+            with self.subTest(length=length):
+                self.m = MakeSide(self.code)
+                rid = self.form_request(**{"Duration Sec": None, "Length": length,
+                                           "Evidence Type": "signed_release", "Evidence Reference": "r-1"})
+                a = self.scenario_a(rid)
+                self.assertTrue(a["ok"], a)
+                version = next(iter(self.m.db["Content Versions"].values()))
+                self.assertIn('"duration_sec": 153', json.dumps(version).replace('\\"', '"'))
+
     def test_unreadable_share_link_is_held(self):
         rid = self.form_request(**{"Drive ID": "", "Drive File ID": "", "Share Link": "https://example.com/x",
                                    "Evidence Type": "signed_release", "Evidence Reference": "r-1"})

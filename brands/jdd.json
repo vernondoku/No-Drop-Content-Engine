@@ -2,7 +2,7 @@
   "_note": "Facts confirmed by Vern on 2026-12-07 (September baseline). Prices, offers and narrower geography stay blocked.",
   "brand_id": "jdd",
   "display_name": "Jog Dat Dog",
-  "config_version": "2026-12-07.2",
+  "config_version": "2026-12-07.3",
   "allowed_sources": [
     {
       "drive_id": "drive-jdd-staff",
@@ -50,7 +50,7 @@
     "vertical_9x16": {
       "label": "Vertical 9:16 short clip",
       "min_sec": 7,
-      "max_sec": 45
+      "max_sec": 180
     }
   },
   "reviewers": [
