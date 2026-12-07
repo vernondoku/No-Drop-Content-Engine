@@ -47,7 +47,7 @@
     "authenticationType": "noAuth"
    },
    "mapper": {
-    "url": "https://raw.githubusercontent.com/vernondoku/no-drop-content-engine/dd3d4d833418b6e3b0bdeeeae370fcc2c4da7bd2/dist/make_code_module.py",
+    "url": "https://raw.githubusercontent.com/vernondoku/no-drop-content-engine/57be53fde0430d008e5acb78f6197fba2d3b1665/dist/make_code_module.py",
     "method": "get",
     "headers": [],
     "queryParameters": [],
@@ -73,7 +73,7 @@
     "__IMTCONN__": 12717086
    },
    "mapper": {
-    "url": "v0/appheB2DQ5rfWAbk1/tblEiKI3EZLQJV8ed/{{1.ID}}",
+    "url": "v0/appheB2DQ5rfWAbk1/tblEiKI3EZLQJV8ed/{{1.id}}",
     "method": "GET",
     "headers": [],
     "qs": []
@@ -188,6 +188,10 @@
      {
       "name": "outbox",
       "value": "{{5.body.records}}"
+     },
+     {
+      "name": "table_ids",
+      "value": "{\"Assets\": \"tbllcNqIY2gldQnc8\", \"Content Versions\": \"tblEiKI3EZLQJV8ed\", \"Approvals\": \"tblIOOPcESqekrneO\", \"Delivery Jobs\": \"tblu757ZRwZvLv65S\", \"Run Events\": \"tblNtqpbNp3BZ2O1v\", \"Staging Outbox\": \"tbltcYDjluFwWY82C\", \"Intake Requests\": \"tblV8ntZ1KYYko6in\"}"
      }
     ],
     "codeStringPython": "{{toString(20.data)}}"
