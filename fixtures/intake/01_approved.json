@@ -1,0 +1,4 @@
+{"brand_id": "jdd", "drive_id": "drive-jdd-staff", "file_id": "f-001", "submitted_by": "staff-a",
+ "permission": "confirmed", "evidence": [{"kind": "signed_release", "ref": "release-fixture-001"}],
+ "privacy_flag": false,
+ "known_context": {"dog_name": "Biscuit", "session_type": "slatmill session", "weather": "rainy", "notes": "Kept a steady pace the whole session."}}

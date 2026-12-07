@@ -1,0 +1,13 @@
+{
+  "_note": "Synthetic mock Drive. No real files, IDs or customer media.",
+  "files": [
+    {"drive_id": "drive-jdd-staff", "file_id": "f-001", "name": "synthetic_clip_rainy_session.mp4", "mime_type": "video/mp4", "duration_sec": 22},
+    {"drive_id": "drive-jdd-staff", "file_id": "f-002", "name": "synthetic_clip_unknown_permission.mp4", "mime_type": "video/mp4", "duration_sec": 18},
+    {"drive_id": "drive-jdd-staff", "file_id": "f-003", "name": "synthetic_clip_do_not_publish.mp4", "mime_type": "video/mp4", "duration_sec": 15},
+    {"drive_id": "drive-nodrop-jdd", "file_id": "f-004", "name": "synthetic_clip_previously_published.mp4", "mime_type": "video/mp4", "duration_sec": 30},
+    {"drive_id": "drive-nodrop-jdd", "file_id": "f-005", "name": "synthetic_clip_prev_pub_no_evidence.mp4", "mime_type": "video/mp4", "duration_sec": 30},
+    {"drive_id": "drive-jdd-staff", "file_id": "f-006", "name": "synthetic_clip_privacy_flag.mp4", "mime_type": "video/mp4", "duration_sec": 12},
+    {"drive_id": "drive-jdd-staff", "file_id": "f-007", "name": "synthetic_clip_injury_note.mp4", "mime_type": "video/mp4", "duration_sec": 20},
+    {"drive_id": "drive-other-brand", "file_id": "f-900", "name": "synthetic_other_brand_clip.mp4", "mime_type": "video/mp4", "duration_sec": 20}
+  ]
+}

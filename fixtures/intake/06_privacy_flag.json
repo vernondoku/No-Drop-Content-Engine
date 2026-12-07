@@ -1,0 +1,4 @@
+{"brand_id": "jdd", "drive_id": "drive-jdd-staff", "file_id": "f-006", "submitted_by": "staff-a",
+ "permission": "confirmed", "evidence": [{"kind": "signed_release", "ref": "release-fixture-006"}],
+ "privacy_flag": true,
+ "known_context": {"dog_name": null, "session_type": "slatmill session", "notes": "House number visible in background."}}

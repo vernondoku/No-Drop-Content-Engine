@@ -1,0 +1,4 @@
+{"brand_id": "jdd", "drive_id": "drive-other-brand", "file_id": "f-900", "submitted_by": "staff-a",
+ "permission": "confirmed", "evidence": [{"kind": "signed_release", "ref": "release-fixture-900"}],
+ "privacy_flag": false,
+ "known_context": {"dog_name": null, "session_type": "slatmill session", "notes": ""}}

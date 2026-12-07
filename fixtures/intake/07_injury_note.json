@@ -1,0 +1,4 @@
+{"brand_id": "jdd", "drive_id": "drive-jdd-staff", "file_id": "f-007", "submitted_by": "staff-a",
+ "permission": "confirmed", "evidence": [{"kind": "signed_release", "ref": "release-fixture-007"}],
+ "privacy_flag": false,
+ "known_context": {"dog_name": null, "session_type": "slatmill session", "notes": "Owner mentioned a paw injury last week."}}

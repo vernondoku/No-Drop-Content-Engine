@@ -1,0 +1,14 @@
+{
+  "brand_id": "brand_b",
+  "display_name": "Second synthetic brand (isolation tests)",
+  "config_version": "test.1",
+  "allowed_sources": [{"drive_id": "drive-other-brand", "label": "mock"}],
+  "approved_facts": {"service": "mobile grooming", "service_area": "a test metro", "website": "brandb.example"},
+  "allowed_ctas": {"visit_site": "Learn more at brandb.example"},
+  "destinations": {"staging_instagram_reel": {"channel": "instagram", "formats": ["vertical_9x16"], "mode": "staging_outbox"}},
+  "formats": {"vertical_9x16": {"label": "Vertical", "min_sec": 7, "max_sec": 45}},
+  "reviewers": ["reviewer_b"],
+  "blocked_phrases": [],
+  "prompt_version": "producer-v0.1-fixture",
+  "template_version": "vertical-brief-v0.1"
+}

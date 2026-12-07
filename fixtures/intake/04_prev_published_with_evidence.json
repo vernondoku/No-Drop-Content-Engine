@@ -1,0 +1,5 @@
+{"brand_id": "jdd", "drive_id": "drive-nodrop-jdd", "file_id": "f-004", "submitted_by": "staff-b",
+ "permission": "previously_published",
+ "evidence": [{"kind": "prior_publication", "ref": "post-fixture-2026-08"}, {"kind": "reuse_consent", "ref": "reuse-fixture-004"}],
+ "privacy_flag": false,
+ "known_context": {"dog_name": null, "session_type": "slatmill session", "notes": ""}}

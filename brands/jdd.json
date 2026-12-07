@@ -1,0 +1,38 @@
+{
+  "_note": "SANITIZED FIXTURE CONFIG. Facts below are placeholders for development. Re-confirm every fact, CTA and destination with the owner before any production use.",
+  "brand_id": "jdd",
+  "display_name": "Jog Dat Dog (fixture)",
+  "config_version": "2026-12-07.fixture.1",
+  "allowed_sources": [
+    {"drive_id": "drive-jdd-staff", "label": "JDD staff uploads (mock)"},
+    {"drive_id": "drive-nodrop-jdd", "label": "No Drop shared drive, JDD folder (mock)"}
+  ],
+  "approved_facts": {
+    "service": "mobile dog gym with slatmill exercise sessions",
+    "service_area": "the KC metro",
+    "website": "jogdatdog.example",
+    "phone": "(555) 010-0199",
+    "booking_url": "https://booking.example/jdd"
+  },
+  "allowed_ctas": {
+    "book_online": "Book a session: https://booking.example/jdd",
+    "call_text": "Call or text (555) 010-0199",
+    "visit_site": "Learn more at jogdatdog.example"
+  },
+  "destinations": {
+    "staging_instagram_reel": {"channel": "instagram", "formats": ["vertical_9x16"], "mode": "staging_outbox"},
+    "staging_facebook_reel": {"channel": "facebook", "formats": ["vertical_9x16"], "mode": "staging_outbox"}
+  },
+  "formats": {
+    "vertical_9x16": {"label": "Vertical 9:16 short clip", "min_sec": 7, "max_sec": 45}
+  },
+  "reviewers": ["vernon"],
+  "blocked_phrases": [
+    "20% off",
+    "first session free",
+    "overland park",
+    "lee's summit"
+  ],
+  "prompt_version": "producer-v0.1-fixture",
+  "template_version": "vertical-brief-v0.1"
+}
