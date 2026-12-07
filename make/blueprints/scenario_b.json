@@ -219,24 +219,97 @@
    }
   },
   {
-   "id": 8,
-   "module": "airtable:makeApiCall",
-   "version": 3,
-   "parameters": {
-    "__IMTCONN__": 12717086
-   },
-   "mapper": {
-    "url": "v0/appheB2DQ5rfWAbk1{{7.path}}",
-    "method": "{{7.method}}",
-    "headers": [
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "qs": [],
-    "body": "{{7.body}}"
-   },
+   "id": 30,
+   "module": "builtin:BasicRouter",
+   "version": 1,
+   "parameters": {},
+   "mapper": null,
+   "routes": [
+    {
+     "flow": [
+      {
+       "id": 8,
+       "module": "airtable:makeApiCall",
+       "version": 3,
+       "parameters": {
+        "__IMTCONN__": 12717086
+       },
+       "mapper": {
+        "url": "v0/appheB2DQ5rfWAbk1{{7.path}}",
+        "method": "POST",
+        "headers": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "qs": [],
+        "body": "{{7.body}}"
+       },
+       "metadata": {
+        "designer": {
+         "x": 2400,
+         "y": -150
+        }
+       },
+       "filter": {
+        "name": "POST only",
+        "conditions": [
+         [
+          {
+           "a": "{{7.method}}",
+           "o": "text:equal",
+           "b": "POST"
+          }
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "flow": [
+      {
+       "id": 28,
+       "module": "airtable:makeApiCall",
+       "version": 3,
+       "parameters": {
+        "__IMTCONN__": 12717086
+       },
+       "mapper": {
+        "url": "v0/appheB2DQ5rfWAbk1{{7.path}}",
+        "method": "PATCH",
+        "headers": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "qs": [],
+        "body": "{{7.body}}"
+       },
+       "metadata": {
+        "designer": {
+         "x": 2400,
+         "y": 150
+        }
+       },
+       "filter": {
+        "name": "PATCH only",
+        "conditions": [
+         [
+          {
+           "a": "{{7.method}}",
+           "o": "text:equal",
+           "b": "PATCH"
+          }
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
    "metadata": {
     "designer": {
      "x": 2100,
