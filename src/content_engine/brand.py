@@ -33,7 +33,11 @@ REQUIRED = [
 
 
 def load_brand(path: str | Path) -> BrandConfig:
-    raw = json.loads(Path(path).read_text())
+    return brand_from_dict(json.loads(Path(path).read_text()), source=str(path))
+
+
+def brand_from_dict(raw: dict[str, Any], source: str = "<dict>") -> BrandConfig:
+    path = source
     missing = [k for k in REQUIRED if k not in raw]
     if missing:
         raise ValueError(f"brand config {path} missing keys: {missing}")

@@ -46,7 +46,7 @@ def _utc_now() -> str:
 class Engine:
     def __init__(self, brands: dict[str, BrandConfig], drive: DriveSource, store: WorkStore,
                  model: ContentModel, outbox: Outbox, clock: Callable[[], str] = _utc_now,
-                 run_id: str = "run-local"):
+                 run_id: str = "run-local", new_id: Callable[[str], str] | None = None):
         self.brands = brands
         self.drive = drive
         self.store = store
@@ -55,9 +55,12 @@ class Engine:
         self.clock = clock
         self.run_id = run_id
         self._ids = itertools.count(1)
+        self._new_id = new_id
 
     # ---------- helpers ----------
     def _id(self, prefix: str) -> str:
+        if self._new_id is not None:  # stateless callers (Make) need globally unique IDs
+            return self._new_id(prefix)
         return f"{prefix}_{next(self._ids):04d}"
 
     def _event(self, stage: str, outcome: str, brand_id: str | None = None, ref: str | None = None,
@@ -242,6 +245,10 @@ class Engine:
         if state.status is not VersionStatus.IN_REVIEW:
             self._event("review", "blocked", brand_id, version_id, ErrorClass.BLOCKED, f"not_in_review:{state.status.value}")
             raise Blocked("approve", [f"not_in_review:{state.status.value}"])
+        if self._recompute_hash(v) != v.content_hash:
+            # Someone changed the stored text outside the engine (e.g. typed in Airtable).
+            self._event("review", "blocked", brand_id, version_id, ErrorClass.BLOCKED, "content_changed_outside_engine")
+            raise Blocked("approve", ["content_changed_outside_engine"])
         if seen_content_hash != v.content_hash:
             self._event("review", "blocked", brand_id, version_id, ErrorClass.BLOCKED, "hash_mismatch")
             raise Blocked("approve", ["hash_mismatch"])
@@ -251,6 +258,12 @@ class Engine:
         self.store.set_version_state(VersionState(v.version_id, VersionStatus.APPROVED))
         self._event("review", "approved", brand_id, v.version_id)
         return approval
+
+    @staticmethod
+    def _recompute_hash(v: ContentVersion) -> str:
+        return keys.content_hash(brand_id=v.brand_id, sources=[(s.drive_id, s.file_id) for s in v.sources],
+                                 destination_id=v.destination_id, format_id=v.format_id, hook=v.hook,
+                                 caption=v.caption, cta_text=v.cta_text, edit_brief=v.edit_brief)
 
     def _check_reviewer(self, brand: BrandConfig, reviewer: str) -> None:
         if reviewer not in brand.reviewers:
@@ -269,9 +282,7 @@ class Engine:
         v, state = self._version_for_brand(approval.version_id, brand_id)
         if state.status is not VersionStatus.APPROVED:
             reasons.append(f"version_{state.status.value}")  # e.g. superseded by an edit = stale
-        recomputed = keys.content_hash(brand_id=v.brand_id, sources=[(s.drive_id, s.file_id) for s in v.sources],
-                                       destination_id=v.destination_id, format_id=v.format_id, hook=v.hook,
-                                       caption=v.caption, cta_text=v.cta_text, edit_brief=v.edit_brief)
+        recomputed = self._recompute_hash(v)
         if recomputed != approval.content_hash or v.content_hash != approval.content_hash:
             reasons.append("content_changed_since_approval")
         if v.destination_id != approval.destination_id or v.destination_id not in brand.destinations:

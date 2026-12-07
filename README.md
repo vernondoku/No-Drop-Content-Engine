@@ -8,8 +8,9 @@ no network calls, no credentials, no live accounts, no publishing, no changes to
 Needs Python 3.11+ and nothing else (standard library only).
 
 ```bash
-python3 -m unittest discover -s tests -v                 # 42 tests, in-memory store
+python3 -m unittest discover -s tests -v                 # 48 tests, in-memory store
 STORE=airtable python3 -m unittest discover -s tests     # same tests through the Airtable adapter (fake Airtable)
+python3 tools/build_make_bundle.py                       # writes dist/make_code_module.py for Make's Code module
 PYTHONPATH=src python3 -m content_engine demo --out out  # writes out/review_report.md, out/run_events.jsonl, out/outbox/
 ```
 
@@ -23,7 +24,9 @@ PYTHONPATH=src python3 -m content_engine demo --out out  # writes out/review_rep
 | Staging outbox, idempotent delivery, timeout reconciliation | Built, tested |
 | Airtable adapter (`airtable_store.py`, `airtable/schema.json`) | Built and tested against a fake Airtable. Not yet pointed at a real base |
 | Drive, model, outbox adapters | **Fakes only** (`fakes.py`). Real adapters not started |
-| Make scenarios, Airtable base, renderer, provider drafts | Not started (step 3+). No Make/Airtable artifacts were supplied to inspect |
+| Make Code module bundle (`dist/make_code_module.py`, `make_actions.py`) | Built. Tested by running the generated body the way Make does, against a simulated Airtable |
+| Make scenarios | Layout written (`make/SCENARIOS.md`). Not yet built in Make |
+| Renderer, provider drafts | Not started |
 | Content Producer prompt | Not written. Fake model returns a deterministic template |
 
 ## Implementation boundary
