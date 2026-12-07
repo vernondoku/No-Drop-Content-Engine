@@ -30,7 +30,8 @@ class MakeSide:
     def __init__(self, code):
         self.code = code
         self.db = {t: {} for t in ("Assets", "Content Versions", "Approvals", "Delivery Jobs",
-                                    "Run Events", "Staging Outbox")}
+                                    "Run Events", "Staging Outbox", "Intake Requests")}
+        self.computed = {"Content Versions": "Review Updated", "Intake Requests": "Created"}
         self.ids = itertools.count(1)
 
     def rows(self, table, **match):
@@ -47,10 +48,16 @@ class MakeSide:
             self.assertLessEqual(len(body["records"]), 10)
             table = call["table"]
             for rec in body["records"]:
+                # Airtable refuses writes to computed fields.
+                assert self.computed.get(table) not in rec["fields"], rec
                 if call["method"] == "POST":
-                    self.db[table][f"rec{next(self.ids):014d}"] = dict(rec["fields"])
+                    rid = f"rec{next(self.ids):014d}"
+                    self.db[table][rid] = dict(rec["fields"])
                 else:
-                    self.db[table][rec["id"]].update(rec["fields"])
+                    rid = rec["id"]
+                    self.db[table][rid].update(rec["fields"])
+                if table in self.computed:
+                    self.db[table][rid][self.computed[table]] = "2026-12-07T00:00:00.000Z"
         return out
 
     def assertLessEqual(self, a, b):
@@ -152,9 +159,126 @@ class MakeBundle(unittest.TestCase):
         self.assertEqual(self.m.call(action="publish")["reasons"], ["unknown_action:publish"])
 
     def test_bundle_has_no_secrets_or_network(self):
-        text = BUNDLE.read_text().lower()
+        import base64, re, zlib
+        raw = BUNDLE.read_text()
+        packed = re.search(r'_PACKED = """(.*?)"""', raw, re.S).group(1)
+        text = (raw + zlib.decompress(base64.b64decode("".join(packed.split()))).decode()).lower()
+        self.assertIn("def run(", text)  # the check really sees the unpacked engine
         for word in ("api_key", "token=", "bearer ", "urllib.request", "import requests", "http.client"):
             self.assertNotIn(word, text)
+
+
+class CombinedActions(unittest.TestCase):
+    """The two calls the Make scenarios actually use: intake_and_draft and review."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.code = staticmethod(load_bundle())
+
+    def setUp(self):
+        self.m = MakeSide(self.code)
+
+    def add_request(self, name="01_approved", duration=22):
+        sub = fixture(name)
+        fields = {"Request": name, "Brand ID": sub["brand_id"], "Drive ID": sub["drive_id"],
+                  "Drive File ID": sub["file_id"], "Permission": sub["permission"],
+                  "Evidence JSON": json.dumps(sub["evidence"]), "Privacy Flag": sub["privacy_flag"],
+                  "Known Context JSON": json.dumps(sub["known_context"]),
+                  "Submitted By": sub["submitted_by"], "Created": "2026-12-07T00:00:00.000Z"}
+        if duration is not None:
+            fields["Duration Sec"] = duration
+        rid = f"rec{next(self.m.ids):014d}"
+        self.m.db["Intake Requests"][rid] = fields
+        return rid
+
+    def scenario_a(self, rid):
+        req = {"id": rid, "createdTime": "2026-12-07T00:00:00.000Z", "fields": self.m.db["Intake Requests"][rid]}
+        f = req["fields"]
+        assets = self.m.rows("Assets", **{"Drive ID": f["Drive ID"], "Drive File ID": f["Drive File ID"]})
+        return self.m.call(action="intake_and_draft", request=req, assets=assets)
+
+    def scenario_b(self, version_rec_id):
+        f = self.m.db["Content Versions"][version_rec_id]
+        row = {"id": version_rec_id, "fields": dict(f)}
+        assets = [r for a in f["Asset IDs"].split(",") for r in self.m.rows("Assets", **{"Asset ID": a})]
+        jobs = self.m.rows("Delivery Jobs", **{"Version ID": f["Version ID"]})
+        outbox = self.m.rows("Staging Outbox", **{"Version ID": f["Version ID"]})
+        return self.m.call(action="review", version=row, assets=assets, jobs=jobs, outbox=outbox)
+
+    def version_rec(self, version_id):
+        return self.m.rows("Content Versions", **{"Version ID": version_id})[0]["id"]
+
+    def test_request_to_staging_outbox(self):
+        rid = self.add_request()
+        a = self.scenario_a(rid)
+        self.assertTrue(a["ok"], a)
+        req = self.m.db["Intake Requests"][rid]
+        self.assertTrue(req["Processed"])
+        self.assertTrue(json.loads(req["Result"])["ok"])
+        vrec = self.version_rec(a["result"]["version_id"])
+
+        self.m.db["Content Versions"][vrec].update({"Review Action": "approve", "Reviewer": "vernon"})
+        b = self.scenario_b(vrec)
+        self.assertTrue(b["ok"], b)
+        self.assertEqual(self.m.db["Content Versions"][vrec]["Status"], "approved")
+        self.assertTrue(json.loads(self.m.db["Content Versions"][vrec]["Review Result"])["ok"])
+        self.assertEqual(len(self.m.db["Staging Outbox"]), 1)
+        self.assertEqual(len(self.m.db["Approvals"]), 1)
+
+        # A replayed review run (same row) must not stage a second package.
+        again = self.scenario_b(vrec)
+        self.assertEqual(len(self.m.db["Staging Outbox"]), 1)
+        self.assertEqual(len(self.m.db["Delivery Jobs"]), 1)
+        self.assertFalse(again["ok"] and not again["result"].get("duplicate_suppressed"))
+
+    def test_replayed_request_makes_no_duplicate_asset(self):
+        rid = self.add_request()
+        self.scenario_a(rid)
+        self.scenario_a(rid)
+        self.assertEqual(len(self.m.db["Assets"]), 1)
+
+    def test_held_request_is_marked_with_reasons(self):
+        rid = self.add_request("02_unknown_permission", 18)
+        a = self.scenario_a(rid)
+        self.assertFalse(a["ok"])
+        self.assertEqual(self.m.db["Content Versions"], {})
+        result = json.loads(self.m.db["Intake Requests"][rid]["Result"])
+        self.assertIn("permission_unknown", result["reasons"])
+        self.assertTrue(self.m.db["Intake Requests"][rid]["Processed"])
+
+    def test_missing_duration_means_file_not_found(self):
+        rid = self.add_request(duration=None)
+        a = self.scenario_a(rid)
+        self.assertEqual(a["reasons"], ["source_file_not_found"])
+        self.assertTrue(self.m.db["Intake Requests"][rid]["Processed"])
+
+    def test_edit_then_reject(self):
+        a = self.scenario_a(self.add_request())
+        vrec = self.version_rec(a["result"]["version_id"])
+        self.m.db["Content Versions"][vrec].update({"Review Action": "edit", "Reviewer": "vernon",
+                                                    "Edit Hook": "Rain day, still running"})
+        e = self.scenario_b(vrec)
+        self.assertTrue(e["ok"], e)
+        self.assertEqual(self.m.db["Content Versions"][vrec]["Status"], "superseded")
+        new_rec = self.version_rec(e["result"]["version_id"])
+        self.assertEqual(self.m.db["Content Versions"][new_rec]["Hook"], "Rain day, still running")
+        self.m.db["Content Versions"][new_rec].update({"Review Action": "reject", "Reviewer": "vernon",
+                                                       "Review Note": "not this week"})
+        r = self.scenario_b(new_rec)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(self.m.db["Content Versions"][new_rec]["Status"], "rejected")
+        self.assertEqual(self.m.db["Staging Outbox"], {})
+
+    def test_unlisted_reviewer_and_typed_caption_are_refused(self):
+        a = self.scenario_a(self.add_request())
+        vrec = self.version_rec(a["result"]["version_id"])
+        self.m.db["Content Versions"][vrec].update({"Review Action": "approve", "Reviewer": "someone"})
+        self.assertFalse(self.scenario_b(vrec)["ok"])
+        self.m.db["Content Versions"][vrec]["Caption"] += " Only $30!"
+        self.m.db["Content Versions"][vrec]["Reviewer"] = "vernon"
+        b = self.scenario_b(vrec)
+        self.assertEqual(b["reasons"], ["content_changed_outside_engine"])
+        self.assertEqual(self.m.db["Staging Outbox"], {})
 
 
 if __name__ == "__main__":

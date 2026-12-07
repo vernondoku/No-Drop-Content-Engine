@@ -47,11 +47,13 @@ class _RecordingClient(FakeAirtableClient):
         super().__init__()
         self.created: dict[str, list[str]] = {}
         self.updated: dict[str, set[str]] = {}
+        self.original: dict[tuple[str, str], dict[str, Any]] = {}
         for table, rows in (records or {}).items():
             if table not in TABLES:
                 raise ValueError(f"unknown table in records: {table}")
-            for row in rows:
+            for row in _rows(rows):
                 self.tables.setdefault(table, {})[row["id"]] = dict(row.get("fields") or {})
+                self.original[(table, row["id"])] = dict(row.get("fields") or {})
 
     def create_record(self, table, fields):
         rec = super().create_record(table, fields)
@@ -70,8 +72,14 @@ class _RecordingClient(FakeAirtableClient):
         out: dict[str, dict[str, list]] = {}
         for table in TABLES:
             creates = [_clean(self.tables[table][rid]) for rid in self.created.get(table, [])]
-            updates = [{"id": rid, "fields": _clean(self.tables[table][rid])}
-                       for rid in sorted(self.updated.get(table, set()))]
+            updates = []
+            for rid in sorted(self.updated.get(table, set())):
+                # Send only changed fields: rows from Airtable also hold computed fields
+                # (created / last-modified time) that Airtable refuses on write.
+                before = self.original.get((table, rid), {})
+                changed = {k: v for k, v in self.tables[table][rid].items() if before.get(k) != v}
+                if changed:
+                    updates.append({"id": rid, "fields": changed})
             out[table] = {"create": creates, "update": updates}
         return out
 
@@ -102,19 +110,35 @@ class _DriveFromInput:
 
 
 class _StagingOutbox:
-    def __init__(self, existing_ref: str | None):
+    """Staging Outbox rows Make found for this version; `put` only records a create."""
+
+    def __init__(self, existing_ref: str | None, rows: Any = None):
         self.existing_ref = existing_ref
+        self.keys = {r.get("fields", {}).get("Idempotency Key") for r in _rows(rows)}
         self.created: list[dict[str, Any]] = []
 
     def put(self, key, package):
-        if self.existing_ref:
-            return self.existing_ref
+        existing = self.lookup(key)
+        if existing:
+            return existing
         self.created.append({"Idempotency Key": key, "Package JSON": json.dumps(package, indent=2),
                              "Version ID": package["version_id"], "Brand ID": package["brand_id"]})
         return f"staging:{key}"
 
     def lookup(self, key):
-        return self.existing_ref
+        if self.existing_ref:
+            return self.existing_ref
+        return f"staging:{key}" if key in self.keys else None
+
+
+def _rows(value: Any) -> list[dict[str, Any]]:
+    """Accepts a list of Airtable records, a JSON string of one, or Make's empty value."""
+    value = _maybe_json(value)
+    if not value:
+        return []
+    if isinstance(value, dict):
+        value = value.get("records", [value])
+    return [r for r in value if isinstance(r, dict) and r.get("id")]
 
 
 def _maybe_json(value: Any) -> Any:
@@ -123,21 +147,47 @@ def _maybe_json(value: Any) -> Any:
     return value
 
 
-def run(inp: dict[str, Any], brands: dict[str, dict[str, Any]]) -> dict[str, Any]:
-    inp = {k: _maybe_json(v) for k, v in dict(inp).items()}
-    action = inp.get("action")
-    brand_configs: dict[str, BrandConfig] = {bid: brand_from_dict(raw, source=bid) for bid, raw in brands.items()}
-    client = _RecordingClient(inp.get("records") or {})
-    outbox = _StagingOutbox(inp.get("outbox_ref"))
+INTAKE_REQUESTS = "Intake Requests"
+
+
+def _engine(inp: dict[str, Any], brands: dict[str, dict[str, Any]], records: dict[str, Any],
+            drive_file: dict[str, Any] | None, outbox: _StagingOutbox):
+    brand_configs = {bid: brand_from_dict(raw, source=bid) for bid, raw in brands.items()}
+    client = _RecordingClient(records)
     eng = Engine(
         brands=brand_configs,
-        drive=_DriveFromInput(inp.get("drive_file")),
+        drive=_DriveFromInput(drive_file),
         store=AirtableWorkStore(client),
         model=_ModelFromInput(inp.get("model_output")),
         outbox=outbox,
         run_id=str(inp.get("run_id") or f"make-{uuid.uuid4().hex[:8]}"),
         new_id=lambda prefix: f"{prefix}_{uuid.uuid4().hex[:12]}",
     )
+    return eng, client, brand_configs
+
+
+def _finish(action, ok, reasons, result, client, outbox, extra_updates=None):
+    writes = client.writes()
+    writes[OUTBOX] = {"create": outbox.created, "update": []}
+    for table, rows in (extra_updates or {}).items():
+        writes.setdefault(table, {"create": [], "update": []})["update"] += rows
+    return {"ok": ok, "action": action, "reasons": reasons, "result": result, "writes": writes,
+            "api_calls": api_calls(writes)}
+
+
+def _summary(ok: bool, reasons: list[str], result: dict[str, Any]) -> str:
+    return json.dumps({"ok": ok, "reasons": reasons, **result}, sort_keys=True)
+
+
+def run(inp: dict[str, Any], brands: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    inp = {k: _maybe_json(v) for k, v in dict(inp).items()}
+    action = inp.get("action")
+    if action == "intake_and_draft":
+        return _intake_and_draft(inp, brands)
+    if action == "review":
+        return _review(inp, brands)
+    outbox = _StagingOutbox(inp.get("outbox_ref"))
+    eng, client, _ = _engine(inp, brands, inp.get("records") or {}, inp.get("drive_file"), outbox)
 
     brand_id = inp.get("brand_id")
     ok, reasons, result = True, [], {}
@@ -147,19 +197,9 @@ def run(inp: dict[str, Any], brands: dict[str, dict[str, Any]]) -> dict[str, Any
             result = {"asset_id": asset.asset_id, "status": asset.status.value,
                       "hold_reasons": asset.hold_reasons, "intake_key": asset.intake_key}
         elif action == "draft":
-            res = eng.generate_draft(brand_id, inp["asset_id"], inp["destination_id"], inp["format_id"])
-            ok, reasons = res.version is not None and not res.reasons, res.reasons
-            result = {"version_id": res.version.version_id if res.version else None,
-                      "status": res.status.value if res.status else "not_generated",
-                      "content_hash": res.version.content_hash if res.version else None}
+            ok, reasons, result = _draft(eng, brand_id, inp["asset_id"], inp["destination_id"], inp["format_id"])
         elif action == "edit":
-            ch = inp.get("changes") or {}
-            res = eng.edit(brand_id, inp["version_id"], inp["reviewer"], hook=ch.get("hook"),
-                           caption=ch.get("caption"), cta_id=ch.get("cta_id"),
-                           destination_id=ch.get("destination_id"))
-            ok, reasons = not res.reasons, res.reasons
-            result = {"version_id": res.version.version_id, "status": res.status.value,
-                      "content_hash": res.version.content_hash}
+            ok, reasons, result = _edit(eng, brand_id, inp["version_id"], inp["reviewer"], inp.get("changes") or {})
         elif action == "approve":
             a = eng.approve(brand_id, inp["version_id"], inp["reviewer"], inp["seen_content_hash"])
             result = {"approval_id": a.approval_id}
@@ -167,20 +207,121 @@ def run(inp: dict[str, Any], brands: dict[str, dict[str, Any]]) -> dict[str, Any
             a = eng.reject(brand_id, inp["version_id"], inp["reviewer"], inp.get("note", ""))
             result = {"approval_id": a.approval_id}
         elif action == "deliver":
-            d = eng.deliver(brand_id, inp["approval_id"])
-            result = {"job_status": d.job.status.value, "idempotency_key": d.job.idempotency_key,
-                      "duplicate_suppressed": d.duplicate_suppressed}
+            result = _deliver(eng, brand_id, inp["approval_id"])
         else:
             ok, reasons = False, [f"unknown_action:{action}"]
     except Blocked as b:
         ok, reasons = False, b.reasons
     except (KeyError, TypeError, ValueError) as e:
         ok, reasons = False, [f"bad_input:{type(e).__name__}:{e}"]
+    return _finish(action, ok, reasons, result, client, outbox)
 
-    writes = client.writes()
-    writes[OUTBOX] = {"create": outbox.created, "update": []}
-    return {"ok": ok, "action": action, "reasons": reasons, "result": result, "writes": writes,
-            "api_calls": api_calls(writes)}
+
+def _draft(eng, brand_id, asset_id, destination_id, format_id):
+    res = eng.generate_draft(brand_id, asset_id, destination_id, format_id)
+    ok = res.version is not None and not res.reasons
+    return ok, res.reasons, {"version_id": res.version.version_id if res.version else None,
+                             "status": res.status.value if res.status else "not_generated",
+                             "content_hash": res.version.content_hash if res.version else None}
+
+
+def _edit(eng, brand_id, version_id, reviewer, ch):
+    res = eng.edit(brand_id, version_id, reviewer, hook=ch.get("hook") or None,
+                   caption=ch.get("caption") or None, cta_id=ch.get("cta_id") or None,
+                   destination_id=ch.get("destination_id") or None)
+    return not res.reasons, res.reasons, {"version_id": res.version.version_id, "status": res.status.value,
+                                          "content_hash": res.version.content_hash}
+
+
+def _deliver(eng, brand_id, approval_id):
+    d = eng.deliver(brand_id, approval_id)
+    return {"job_status": d.job.status.value, "idempotency_key": d.job.idempotency_key,
+            "duplicate_suppressed": d.duplicate_suppressed}
+
+
+def _json_field(value: Any, default: Any) -> Any:
+    value = _maybe_json(value)
+    return default if value in (None, "") else value
+
+
+def _intake_and_draft(inp: dict[str, Any], brands: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Scenario A in one call. `request` is the Intake Requests record ({id, fields}) and
+    `assets` the Assets rows for its Drive file. Marks the request Processed with the result."""
+    req = _maybe_json(inp.get("request")) or {}
+    f = req.get("fields") or {}
+    drive_file = None
+    if f.get("Duration Sec") not in (None, ""):
+        drive_file = {"drive_id": f.get("Drive ID"), "file_id": f.get("Drive File ID"),
+                      "duration_sec": int(f["Duration Sec"])}
+    outbox = _StagingOutbox(None)
+    eng, client, cfgs = _engine(inp, brands, {ASSETS: inp.get("assets")}, drive_file, outbox)
+    ok, reasons, result = True, [], {}
+    try:
+        sub = {"brand_id": f.get("Brand ID"), "drive_id": f.get("Drive ID"), "file_id": f.get("Drive File ID"),
+               "submitted_by": f.get("Submitted By"), "permission": f.get("Permission"),
+               "evidence": _json_field(f.get("Evidence JSON"), []),
+               "privacy_flag": bool(f.get("Privacy Flag")),
+               "known_context": _json_field(f.get("Known Context JSON"), {})}
+        asset = eng.intake(sub)
+        result = {"asset_id": asset.asset_id, "asset_status": asset.status.value,
+                  "hold_reasons": asset.hold_reasons}
+        if asset.status.value == "cataloged":
+            brand = cfgs[sub["brand_id"]]
+            dest = inp.get("destination_id") or next(iter(brand.destinations))
+            fmt = inp.get("format_id") or next(iter(brand.formats))
+            ok, reasons, draft = _draft(eng, sub["brand_id"], asset.asset_id, dest, fmt)
+            result.update(draft)
+        else:
+            ok, reasons = False, list(asset.hold_reasons) or [f"asset_{asset.status.value}"]
+    except Blocked as b:
+        ok, reasons = False, b.reasons
+    except (KeyError, TypeError, ValueError) as e:
+        ok, reasons = False, [f"bad_input:{type(e).__name__}:{e}"]
+    extra = {}
+    if req.get("id"):
+        extra[INTAKE_REQUESTS] = [{"id": req["id"], "fields": {
+            "Processed": True, "Result": _summary(ok, reasons, result)}}]
+    return _finish("intake_and_draft", ok, reasons, result, client, outbox, extra)
+
+
+def _review(inp: dict[str, Any], brands: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Scenario B in one call. `version` is the Content Versions record the reviewer marked;
+    `assets`, `jobs`, `outbox` are the rows Make found for it. Approve also delivers to the
+    staging outbox. Writes the outcome to the row's Review Result."""
+    row = _maybe_json(inp.get("version")) or {}
+    f = row.get("fields") or {}
+    outbox = _StagingOutbox(None, inp.get("outbox"))
+    records = {VERSIONS: [row] if row.get("id") else [], ASSETS: inp.get("assets"), JOBS: inp.get("jobs")}
+    ok, reasons, result = True, [], {}
+    try:
+        eng, client, _ = _engine(inp, brands, records, None, outbox)
+    except (KeyError, TypeError, ValueError) as e:
+        return {"ok": False, "action": "review", "reasons": [f"bad_input:{type(e).__name__}:{e}"],
+                "result": {}, "writes": {}, "api_calls": []}
+    brand_id, version_id = f.get("Brand ID"), f.get("Version ID")
+    decision = (f.get("Review Action") or "").strip().lower()
+    reviewer = f.get("Reviewer") or ""
+    try:
+        if decision == "approve":
+            a = eng.approve(brand_id, version_id, reviewer, f.get("Content Hash") or "")
+            result = {"approval_id": a.approval_id}
+            result.update(_deliver(eng, brand_id, a.approval_id))
+        elif decision == "reject":
+            a = eng.reject(brand_id, version_id, reviewer, f.get("Review Note") or "")
+            result = {"approval_id": a.approval_id}
+        elif decision == "edit":
+            ok, reasons, result = _edit(eng, brand_id, version_id, reviewer,
+                                        {"hook": f.get("Edit Hook"), "caption": f.get("Edit Caption")})
+        else:
+            ok, reasons = False, [f"unknown_review_action:{decision or 'empty'}"]
+    except Blocked as b:
+        ok, reasons = False, b.reasons
+    except (KeyError, TypeError, ValueError) as e:
+        ok, reasons = False, [f"bad_input:{type(e).__name__}:{e}"]
+    if row.get("id"):
+        client.tables[VERSIONS][row["id"]]["Review Result"] = _summary(ok, reasons, result)
+        client.updated.setdefault(VERSIONS, set()).add(row["id"])
+    return _finish("review", ok, reasons, result, client, outbox)
 
 
 def api_calls(writes: dict[str, dict[str, list]]) -> list[dict[str, Any]]:
