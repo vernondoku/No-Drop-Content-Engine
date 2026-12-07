@@ -53,7 +53,10 @@
     "queryParameters": [],
     "contentType": "",
     "parseResponse": false,
-    "stopOnHttpError": true
+    "stopOnHttpError": true,
+    "allowRedirects": true,
+    "shareCookies": false,
+    "requestCompressedContent": true
    },
    "metadata": {
     "designer": {
