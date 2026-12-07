@@ -252,6 +252,17 @@ class CombinedActions(unittest.TestCase):
         self.assertEqual(a["reasons"], ["source_file_not_found"])
         self.assertTrue(self.m.db["Intake Requests"][rid]["Processed"])
 
+    def test_table_ids_replace_names_in_paths(self):
+        ids = {"Assets": "tblAAAAAAAAAAAAAA", "Intake Requests": "tblIIIIIIIIIIIIII"}
+        rid = self.add_request()
+        req = {"id": rid, "fields": self.m.db["Intake Requests"][rid]}
+        out = self.code({"action": "intake_and_draft", "request": req, "assets": [],
+                         "table_ids": json.dumps(ids)})
+        paths = {c["table"]: c["path"] for c in out["api_calls"]}
+        self.assertEqual(paths["Assets"], "/tblAAAAAAAAAAAAAA")
+        self.assertEqual(paths["Intake Requests"], "/tblIIIIIIIIIIIIII")
+        self.assertEqual(paths["Run Events"], "/Run%20Events")
+
     def test_edit_then_reject(self):
         a = self.scenario_a(self.add_request())
         vrec = self.version_rec(a["result"]["version_id"])

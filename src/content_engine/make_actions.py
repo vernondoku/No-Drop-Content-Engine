@@ -166,13 +166,16 @@ def _engine(inp: dict[str, Any], brands: dict[str, dict[str, Any]], records: dic
     return eng, client, brand_configs
 
 
+_TABLE_IDS: dict[str, str] = {}
+
+
 def _finish(action, ok, reasons, result, client, outbox, extra_updates=None):
     writes = client.writes()
     writes[OUTBOX] = {"create": outbox.created, "update": []}
     for table, rows in (extra_updates or {}).items():
         writes.setdefault(table, {"create": [], "update": []})["update"] += rows
     return {"ok": ok, "action": action, "reasons": reasons, "result": result, "writes": writes,
-            "api_calls": api_calls(writes)}
+            "api_calls": api_calls(writes, _TABLE_IDS)}
 
 
 def _summary(ok: bool, reasons: list[str], result: dict[str, Any]) -> str:
@@ -181,6 +184,8 @@ def _summary(ok: bool, reasons: list[str], result: dict[str, Any]) -> str:
 
 def run(inp: dict[str, Any], brands: dict[str, dict[str, Any]]) -> dict[str, Any]:
     inp = {k: _maybe_json(v) for k, v in dict(inp).items()}
+    _TABLE_IDS.clear()
+    _TABLE_IDS.update(inp.get("table_ids") or {})
     action = inp.get("action")
     if action == "intake_and_draft":
         return _intake_and_draft(inp, brands)
@@ -324,12 +329,13 @@ def _review(inp: dict[str, Any], brands: dict[str, dict[str, Any]]) -> dict[str,
     return _finish("review", ok, reasons, result, client, outbox)
 
 
-def api_calls(writes: dict[str, dict[str, list]]) -> list[dict[str, Any]]:
+def api_calls(writes: dict[str, dict[str, list]], table_ids: dict[str, str] | None = None) -> list[dict[str, Any]]:
     """Ready-to-send bodies for Make's "Airtable > Make an API call" module (10 records max
     per call). Make adds the base ID and uses its own Airtable connection for auth."""
     calls: list[dict[str, Any]] = []
     for table, w in writes.items():
-        path = "/" + quote(table)
+        # Table IDs (tbl...) avoid URL-encoding table names, which Make can encode twice.
+        path = "/" + (table_ids or {}).get(table, quote(table))
         for i in range(0, len(w["create"]), 10):
             body = {"records": [{"fields": f} for f in w["create"][i:i + 10]], "typecast": True}
             calls.append({"method": "POST", "table": table, "path": path, "body": json.dumps(body)})
