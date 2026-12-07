@@ -16,7 +16,7 @@ PYTHONPATH=src python3 -m content_engine demo --out out  # writes out/review_rep
 
 | Piece | State |
 |---|---|
-| Brand config (`brands/jdd.json`) | Built. Sanitized placeholder facts, CTAs and staging destinations. Re-confirm real facts before production. |
+| Brand config (`brands/jdd.json`) | Built. September baseline facts and CTAs, confirmed by Vern 2026-12-07. Staging destinations only. |
 | Intake contract, permission gate, claim/CTA/link/phone checks, human routing | Built, deterministic, tested |
 | Draft schema validation, review queue, edit, reject, version-bound approval | Built, tested |
 | Staging outbox, idempotent delivery, timeout reconciliation | Built, tested |

@@ -19,7 +19,7 @@ class DraftPath(unittest.TestCase):
         self.assertEqual(res.status, VersionStatus.IN_REVIEW, res.reasons)
         v = res.version
         self.assertEqual(v.sources[0].file_id, "f-001")  # source ID preserved end to end
-        self.assertEqual(v.cta_text, "Book a session: https://booking.example/jdd")  # CTA text from config
+        self.assertEqual(v.cta_text, "Book a session: https://booking.moego.pet/ol/landing?name=JogDatDog")  # CTA text from config
         self.assertEqual([x.version_id for x in eng.review_queue("jdd")], [v.version_id])
 
         appr = eng.approve("jdd", v.version_id, "vernon", v.content_hash)
