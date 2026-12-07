@@ -249,6 +249,18 @@ def _json_field(value: Any, default: Any) -> Any:
     return default if value in (None, "") else value
 
 
+def _form_evidence(f: dict[str, Any]) -> list[dict[str, str]]:
+    """Evidence from the intake form's plain fields. No reference means no evidence (fail closed)."""
+    kind, ref = (f.get("Evidence Type") or "").strip(), (f.get("Evidence Reference") or "").strip()
+    return [{"kind": kind, "ref": ref}] if kind and ref else []
+
+
+def _form_context(f: dict[str, Any]) -> dict[str, Any]:
+    return {"dog_name": (f.get("Dog Name") or "").strip() or None,
+            "session_type": (f.get("Session Type") or "").strip() or "slatmill session",
+            "notes": (f.get("Notes") or "").strip()}
+
+
 def _intake_and_draft(inp: dict[str, Any], brands: dict[str, dict[str, Any]]) -> dict[str, Any]:
     """Scenario A in one call. `request` is the Intake Requests record ({id, fields}) and
     `assets` the Assets rows for its Drive file. Marks the request Processed with the result."""
@@ -264,9 +276,9 @@ def _intake_and_draft(inp: dict[str, Any], brands: dict[str, dict[str, Any]]) ->
     try:
         sub = {"brand_id": f.get("Brand ID"), "drive_id": f.get("Drive ID"), "file_id": f.get("Drive File ID"),
                "submitted_by": f.get("Submitted By"), "permission": f.get("Permission"),
-               "evidence": _json_field(f.get("Evidence JSON"), []),
+               "evidence": _json_field(f.get("Evidence JSON"), None) or _form_evidence(f),
                "privacy_flag": bool(f.get("Privacy Flag")),
-               "known_context": _json_field(f.get("Known Context JSON"), {})}
+               "known_context": _json_field(f.get("Known Context JSON"), None) or _form_context(f)}
         asset = eng.intake(sub)
         result = {"asset_id": asset.asset_id, "asset_status": asset.status.value,
                   "hold_reasons": asset.hold_reasons}

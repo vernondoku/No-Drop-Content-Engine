@@ -263,6 +263,27 @@ class CombinedActions(unittest.TestCase):
         self.assertEqual(paths["Intake Requests"], "/tblIIIIIIIIIIIIII")
         self.assertEqual(paths["Run Events"], "/Run%20Events")
 
+    def form_request(self, **extra):
+        fields = {"Request": "form", "Brand ID": "jdd", "Drive ID": "drive-jdd-staff",
+                  "Drive File ID": "f-001", "Duration Sec": 22, "Permission": "confirmed",
+                  "Submitted By": "staff-a", "Dog Name": "Juniper", "Notes": "Steady pace.", **extra}
+        rid = f"rec{next(self.m.ids):014d}"
+        self.m.db["Intake Requests"][rid] = fields
+        return rid
+
+    def test_form_fields_build_evidence_and_context(self):
+        rid = self.form_request(**{"Evidence Type": "signed_release", "Evidence Reference": "release-77"})
+        a = self.scenario_a(rid)
+        self.assertTrue(a["ok"], a)
+        version = self.m.db["Content Versions"][self.version_rec(a["result"]["version_id"])]
+        self.assertIn("Juniper", version["Hook"] + version["Caption"])
+
+    def test_form_without_evidence_reference_is_held(self):
+        rid = self.form_request(**{"Evidence Type": "signed_release"})
+        a = self.scenario_a(rid)
+        self.assertFalse(a["ok"])
+        self.assertEqual(self.m.db["Content Versions"], {})
+
     def test_edit_then_reject(self):
         a = self.scenario_a(self.add_request())
         vrec = self.version_rec(a["result"]["version_id"])

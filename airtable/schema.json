@@ -394,6 +394,42 @@
         {
           "name": "Result",
           "type": "multilineText"
+        },
+        {
+          "name": "Dog Name",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Session Type",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Notes",
+          "type": "multilineText"
+        },
+        {
+          "name": "Evidence Type",
+          "type": "singleSelect",
+          "options": {
+            "choices": [
+              {
+                "name": "signed_release"
+              },
+              {
+                "name": "written_consent"
+              },
+              {
+                "name": "reuse_consent"
+              },
+              {
+                "name": "prior_publication"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Evidence Reference",
+          "type": "singleLineText"
         }
       ]
     }
