@@ -47,7 +47,7 @@
         "authenticationType": "noAuth"
       },
       "mapper": {
-        "url": "https://raw.githubusercontent.com/vernondoku/no-drop-content-engine/a54e147f53736da6d08e1f994576cdbb8dfa1629/dist/make_code_module.py",
+        "url": "https://raw.githubusercontent.com/vernondoku/no-drop-content-engine/42a86199e878fc306ae6a31fc7c50f62b1bfe90f/dist/make_code_module.py",
         "method": "get",
         "headers": [],
         "queryParameters": [],
