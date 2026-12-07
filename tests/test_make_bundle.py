@@ -194,7 +194,7 @@ class CombinedActions(unittest.TestCase):
     def scenario_a(self, rid):
         req = {"id": rid, "createdTime": "2026-12-07T00:00:00.000Z", "fields": self.m.db["Intake Requests"][rid]}
         f = req["fields"]
-        assets = self.m.rows("Assets", **{"Drive ID": f["Drive ID"], "Drive File ID": f["Drive File ID"]})
+        assets = self.m.rows("Assets", **{"Drive ID": f.get("Drive ID"), "Drive File ID": f.get("Drive File ID")})
         return self.m.call(action="intake_and_draft", request=req, assets=assets)
 
     def scenario_b(self, version_rec_id):
@@ -282,6 +282,31 @@ class CombinedActions(unittest.TestCase):
         rid = self.form_request(**{"Evidence Type": "signed_release"})
         a = self.scenario_a(rid)
         self.assertFalse(a["ok"])
+        self.assertEqual(self.m.db["Content Versions"], {})
+
+    def test_share_link_fills_file_id_and_default_folder(self):
+        folder = "1QFPSvqcREGK7Fsy-A6MRXQqwd5JM5x-m"
+        fid = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345"
+        for link in (f"https://drive.google.com/file/d/{fid}/view?usp=sharing",
+                     f"https://drive.google.com/open?id={fid}"):
+            with self.subTest(link=link):
+                self.m = MakeSide(self.code)
+                rid = self.form_request(**{"Drive ID": "", "Drive File ID": "", "Share Link": link,
+                                           "Evidence Type": "signed_release", "Evidence Reference": "r-1"})
+                a = self.scenario_a(rid)
+                self.assertTrue(a["ok"], a)
+                req = self.m.db["Intake Requests"][rid]
+                self.assertEqual(req["Drive File ID"], fid)
+                self.assertEqual(req["Drive ID"], folder)
+                asset = next(iter(self.m.db["Assets"].values()))
+                self.assertEqual(asset["Drive File ID"], fid)
+
+    def test_unreadable_share_link_is_held(self):
+        rid = self.form_request(**{"Drive ID": "", "Drive File ID": "", "Share Link": "https://example.com/x",
+                                   "Evidence Type": "signed_release", "Evidence Reference": "r-1"})
+        a = self.scenario_a(rid)
+        self.assertFalse(a["ok"])
+        self.assertTrue(self.m.db["Intake Requests"][rid]["Processed"])
         self.assertEqual(self.m.db["Content Versions"], {})
 
     def test_edit_then_reject(self):

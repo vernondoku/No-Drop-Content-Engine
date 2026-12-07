@@ -26,6 +26,7 @@ Output:
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from typing import Any
 from urllib.parse import quote
@@ -261,11 +262,32 @@ def _form_context(f: dict[str, Any]) -> dict[str, Any]:
             "notes": (f.get("Notes") or "").strip()}
 
 
+_LINK_ID = re.compile(r"(?:/d/|/folders/|[?&]id=)([A-Za-z0-9_-]{10,})")
+
+
+def _file_id(f: dict[str, Any]) -> str | None:
+    """Drive File ID if typed, else the ID pulled out of a pasted share link."""
+    fid = (f.get("Drive File ID") or "").strip()
+    if fid:
+        return fid
+    m = _LINK_ID.search(f.get("Share Link") or "")
+    return m.group(1) if m else None
+
+
+def _drive_id(f: dict[str, Any], brands: dict[str, dict[str, Any]]) -> str | None:
+    """Drive ID if given, else the brand's default intake source (the watched test folder)."""
+    did = (f.get("Drive ID") or "").strip()
+    if did:
+        return did
+    return (brands.get(f.get("Brand ID") or "") or {}).get("default_drive_id")
+
+
 def _intake_and_draft(inp: dict[str, Any], brands: dict[str, dict[str, Any]]) -> dict[str, Any]:
     """Scenario A in one call. `request` is the Intake Requests record ({id, fields}) and
     `assets` the Assets rows for its Drive file. Marks the request Processed with the result."""
     req = _maybe_json(inp.get("request")) or {}
-    f = req.get("fields") or {}
+    f = dict(req.get("fields") or {})
+    f["Drive File ID"], f["Drive ID"] = _file_id(f), _drive_id(f, brands)
     drive_file = None
     if f.get("Duration Sec") not in (None, ""):
         drive_file = {"drive_id": f.get("Drive ID"), "file_id": f.get("Drive File ID"),
@@ -296,8 +318,12 @@ def _intake_and_draft(inp: dict[str, Any], brands: dict[str, dict[str, Any]]) ->
         ok, reasons = False, [f"bad_input:{type(e).__name__}:{e}"]
     extra = {}
     if req.get("id"):
-        extra[INTAKE_REQUESTS] = [{"id": req["id"], "fields": {
-            "Processed": True, "Result": _summary(ok, reasons, result)}}]
+        done = {"Processed": True, "Result": _summary(ok, reasons, result)}
+        orig = req.get("fields") or {}
+        for k in ("Drive ID", "Drive File ID"):  # record IDs resolved from a share link / default folder
+            if f.get(k) and f[k] != orig.get(k):
+                done[k] = f[k]
+        extra[INTAKE_REQUESTS] = [{"id": req["id"], "fields": done}]
     return _finish("intake_and_draft", ok, reasons, result, client, outbox, extra)
 
 
