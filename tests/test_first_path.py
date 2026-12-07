@@ -2,7 +2,7 @@
 import unittest
 from pathlib import Path
 
-from helpers import DEST, FMT, ROOT, draft_ready, fixture, make_engine, with_caption
+from helpers import DEST, FMT, ROOT, asset_count, draft_ready, fixture, make_engine, with_caption
 
 from content_engine.brand import load_brand
 from content_engine.engine import Blocked
@@ -57,7 +57,7 @@ class Holds(unittest.TestCase):
         self.assertIn(reason, res.reasons)
         self.assertEqual(eng.review_queue("jdd"), [])
         self.assertEqual(outbox.items, {})
-        self.assertIn(asset.asset_id, eng.store.assets)  # still cataloged as a restricted record
+        self.assertIsNotNone(eng.store.get_asset(asset.asset_id))  # still cataloged as a restricted record
 
     def test_unknown_permission(self):
         self.assert_held_without_draft("02_unknown_permission", "permission_unknown")
@@ -206,7 +206,7 @@ class Duplicates(unittest.TestCase):
         a1 = eng.intake(fixture("01_approved"))
         a2 = eng.intake(fixture("01_approved"))
         self.assertEqual(a1.asset_id, a2.asset_id)
-        self.assertEqual(len(eng.store.assets), 1)
+        self.assertEqual(asset_count(eng), 1)
         self.assertEqual(eng.store.events()[-1].outcome, "duplicate_suppressed")
 
     def test_delivery_replay_creates_one_outbox_item(self):
@@ -253,7 +253,7 @@ class BrandIsolation(unittest.TestCase):
         with self.assertRaises(Blocked) as cm:
             eng.intake(fixture("08_wrong_brand_source"))
         self.assertEqual(cm.exception.reasons, ["source_not_allowed_for_brand"])
-        self.assertEqual(eng.store.assets, {})
+        self.assertEqual(asset_count(eng), 0)
 
     def test_unknown_brand_is_refused(self):
         eng = make_engine()

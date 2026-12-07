@@ -8,7 +8,8 @@ no network calls, no credentials, no live accounts, no publishing, no changes to
 Needs Python 3.11+ and nothing else (standard library only).
 
 ```bash
-python3 -m unittest discover -s tests -v                 # 37 tests
+python3 -m unittest discover -s tests -v                 # 42 tests, in-memory store
+STORE=airtable python3 -m unittest discover -s tests     # same tests through the Airtable adapter (fake Airtable)
 PYTHONPATH=src python3 -m content_engine demo --out out  # writes out/review_report.md, out/run_events.jsonl, out/outbox/
 ```
 
@@ -20,7 +21,8 @@ PYTHONPATH=src python3 -m content_engine demo --out out  # writes out/review_rep
 | Intake contract, permission gate, claim/CTA/link/phone checks, human routing | Built, deterministic, tested |
 | Draft schema validation, review queue, edit, reject, version-bound approval | Built, tested |
 | Staging outbox, idempotent delivery, timeout reconciliation | Built, tested |
-| Drive, Airtable, model, outbox adapters | **Fakes only** (`fakes.py`). Real adapters not started |
+| Airtable adapter (`airtable_store.py`, `airtable/schema.json`) | Built and tested against a fake Airtable. Not yet pointed at a real base |
+| Drive, model, outbox adapters | **Fakes only** (`fakes.py`). Real adapters not started |
 | Make scenarios, Airtable base, renderer, provider drafts | Not started (step 3+). No Make/Airtable artifacts were supplied to inspect |
 | Content Producer prompt | Not written. Fake model returns a deterministic template |
 
@@ -37,7 +39,7 @@ intake JSON ──► Engine.intake ──► permission gate ──► ContentM
 
 - **Code owns:** policy, permission, brand checks, schema validation, versioning, approval hash, idempotency keys, adapters.
 - **Make keeps (later):** receiving intake, notifications, routing to the reviewer, calling these checks, handoffs.
-- **Airtable (later):** implements the `WorkStore` interface in `ports.py`; the in-memory store is its test double.
+- **Airtable:** `AirtableWorkStore` implements `WorkStore` over a small `AirtableClient` interface. Five tables (Assets, Content Versions, Approvals, Delivery Jobs, Run Events) are defined in `airtable/schema.json`. Brand facts stay in Git, not Airtable. Airtable has no unique constraints, so the adapter looks up by key before creating, refuses to guess if it finds two rows for one key, and needs one writer per key at a time (serialize in Make).
 
 ## Layout
 

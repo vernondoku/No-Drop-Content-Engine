@@ -1,0 +1,88 @@
+{
+  "_note": "Minimum Airtable schema for workflow state. Brand facts stay in Git (brands/*.json); Airtable holds operational records only. The first field of each table is its primary field. Never store tokens or secrets here.",
+  "tables": [
+    {
+      "name": "Assets",
+      "fields": [
+        {"name": "Asset ID", "type": "singleLineText"},
+        {"name": "Brand ID", "type": "singleLineText"},
+        {"name": "Drive ID", "type": "singleLineText"},
+        {"name": "Drive File ID", "type": "singleLineText"},
+        {"name": "Intake Key", "type": "singleLineText"},
+        {"name": "Permission", "type": "singleSelect", "options": ["confirmed", "previously_published", "unknown", "do_not_publish"]},
+        {"name": "Evidence JSON", "type": "multilineText"},
+        {"name": "Privacy Flag", "type": "checkbox"},
+        {"name": "Known Context JSON", "type": "multilineText"},
+        {"name": "Submitted By", "type": "singleLineText"},
+        {"name": "Status", "type": "singleSelect", "options": ["cataloged", "restricted"]},
+        {"name": "Hold Reasons", "type": "multilineText"}
+      ]
+    },
+    {
+      "name": "Content Versions",
+      "fields": [
+        {"name": "Version ID", "type": "singleLineText"},
+        {"name": "Brand ID", "type": "singleLineText"},
+        {"name": "Status", "type": "singleSelect", "options": ["in_review", "held", "approved", "rejected", "superseded"]},
+        {"name": "Status Reasons", "type": "multilineText"},
+        {"name": "Hook", "type": "singleLineText"},
+        {"name": "Caption", "type": "multilineText"},
+        {"name": "CTA ID", "type": "singleLineText"},
+        {"name": "CTA Text", "type": "singleLineText"},
+        {"name": "Destination ID", "type": "singleLineText"},
+        {"name": "Format ID", "type": "singleLineText"},
+        {"name": "Asset IDs", "type": "singleLineText"},
+        {"name": "Sources JSON", "type": "multilineText"},
+        {"name": "Edit Brief JSON", "type": "multilineText"},
+        {"name": "Content Hash", "type": "singleLineText"},
+        {"name": "Parent Version ID", "type": "singleLineText"},
+        {"name": "Prompt Version", "type": "singleLineText"},
+        {"name": "Template Version", "type": "singleLineText"},
+        {"name": "Config Version", "type": "singleLineText"},
+        {"name": "Created By", "type": "singleLineText"},
+        {"name": "Created At", "type": "singleLineText"}
+      ]
+    },
+    {
+      "name": "Approvals",
+      "fields": [
+        {"name": "Approval ID", "type": "singleLineText"},
+        {"name": "Brand ID", "type": "singleLineText"},
+        {"name": "Version ID", "type": "singleLineText"},
+        {"name": "Content Hash", "type": "singleLineText"},
+        {"name": "Destination ID", "type": "singleLineText"},
+        {"name": "Decision", "type": "singleSelect", "options": ["approved", "rejected"]},
+        {"name": "Reviewer", "type": "singleLineText"},
+        {"name": "Timestamp", "type": "singleLineText"},
+        {"name": "Note", "type": "multilineText"}
+      ]
+    },
+    {
+      "name": "Delivery Jobs",
+      "fields": [
+        {"name": "Idempotency Key", "type": "singleLineText"},
+        {"name": "Job ID", "type": "singleLineText"},
+        {"name": "Brand ID", "type": "singleLineText"},
+        {"name": "Version ID", "type": "singleLineText"},
+        {"name": "Destination ID", "type": "singleLineText"},
+        {"name": "Status", "type": "singleSelect", "options": ["delivered", "unknown_outcome", "failed_retryable"]},
+        {"name": "Provider Ref", "type": "singleLineText"},
+        {"name": "Attempts", "type": "number"}
+      ]
+    },
+    {
+      "name": "Run Events",
+      "fields": [
+        {"name": "Event", "type": "singleLineText"},
+        {"name": "Seq", "type": "number"},
+        {"name": "Run ID", "type": "singleLineText"},
+        {"name": "Stage", "type": "singleLineText"},
+        {"name": "Outcome", "type": "singleLineText"},
+        {"name": "Brand ID", "type": "singleLineText"},
+        {"name": "Ref", "type": "singleLineText"},
+        {"name": "Error Class", "type": "singleSelect", "options": ["blocked", "retryable"]},
+        {"name": "Detail", "type": "multilineText"}
+      ]
+    }
+  ]
+}
