@@ -287,6 +287,7 @@ def _intake_and_draft(inp: dict[str, Any], brands: dict[str, dict[str, Any]]) ->
     `assets` the Assets rows for its Drive file. Marks the request Processed with the result."""
     req = _maybe_json(inp.get("request")) or {}
     f = dict(req.get("fields") or {})
+    f["Brand ID"] = (f.get("Brand ID") or "").strip().lower() or None  # "JDD " -> "jdd"
     f["Drive File ID"], f["Drive ID"] = _file_id(f), _drive_id(f, brands)
     drive_file = None
     if f.get("Duration Sec") not in (None, ""):

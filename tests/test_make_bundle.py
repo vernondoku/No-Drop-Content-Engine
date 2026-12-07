@@ -301,6 +301,12 @@ class CombinedActions(unittest.TestCase):
                 asset = next(iter(self.m.db["Assets"].values()))
                 self.assertEqual(asset["Drive File ID"], fid)
 
+    def test_brand_id_is_case_insensitive_and_long_source_still_drafts(self):
+        rid = self.form_request(**{"Brand ID": " JDD ", "Duration Sec": 153,
+                                   "Evidence Type": "signed_release", "Evidence Reference": "r-1"})
+        a = self.scenario_a(rid)
+        self.assertTrue(a["ok"], a)
+
     def test_unreadable_share_link_is_held(self):
         rid = self.form_request(**{"Drive ID": "", "Drive File ID": "", "Share Link": "https://example.com/x",
                                    "Evidence Type": "signed_release", "Evidence Reference": "r-1"})
