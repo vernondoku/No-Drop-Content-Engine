@@ -1,0 +1,59 @@
+{
+  "name": "NDCE TEST - C: New video in Drive folder to intake request",
+  "scenario_id": 7343480,
+  "flow": [
+    {
+      "id": 1,
+      "module": "google-drive:watchFilesInAFolder",
+      "version": 4,
+      "parameters": {
+        "__IMTCONN__": 12725796,
+        "select": "create",
+        "destination": "drive",
+        "folderId": "/1QFPSvqcREGK7Fsy-A6MRXQqwd5JM5x-m",
+        "mimeType": "all",
+        "limit": 5
+      }
+    },
+    {
+      "id": 2,
+      "module": "google-drive:getAFileFolderMetadata",
+      "version": 4,
+      "filter": {
+        "name": "Videos only",
+        "conditions": [
+          [
+            {
+              "a": "{{1.mimeType}}",
+              "o": "text:startswith",
+              "b": "video/"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "select": "map",
+        "select1": "file",
+        "file": "{{1.id}}"
+      }
+    },
+    {
+      "id": 3,
+      "module": "airtable:ActionCreateRecord",
+      "version": 3,
+      "mapper": {
+        "table": "Intake Requests",
+        "record": {
+          "Request": "{{2.name}}",
+          "Brand ID": "jdd",
+          "Drive ID": "1QFPSvqcREGK7Fsy-A6MRXQqwd5JM5x-m",
+          "Drive File ID": "{{2.id}}",
+          "Duration Sec": "{{round(2.videoMediaMetadata.durationMillis / 1000)}}",
+          "Source": "drive_folder",
+          "Submitted By": "drive-folder",
+          "Share Link": "{{2.webViewLink}}"
+        }
+      }
+    }
+  ]
+}

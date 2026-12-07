@@ -430,6 +430,26 @@
         {
           "name": "Evidence Reference",
           "type": "singleLineText"
+        },
+        {
+          "name": "Share Link",
+          "type": "url"
+        },
+        {
+          "name": "Updated",
+          "type": "lastModifiedTime"
+        },
+        {
+          "name": "Ready",
+          "type": "checkbox",
+          "options": {
+            "icon": "check",
+            "color": "greenBright"
+          }
+        },
+        {
+          "name": "Source",
+          "type": "singleLineText"
         }
       ]
     }

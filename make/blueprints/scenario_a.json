@@ -1,263 +1,263 @@
 {
- "name": "NDCE TEST - A: Intake request to draft",
- "metadata": {
-  "version": 1,
-  "scenario": {
-   "roundtrips": 1,
-   "maxErrors": 3,
-   "autoCommit": true,
-   "autoCommitTriggerLast": true,
-   "sequential": true,
-   "confidential": false,
-   "dataloss": false,
-   "dlq": false,
-   "freshVariables": false
-  }
- },
- "flow": [
-  {
-   "id": 1,
-   "module": "airtable:TriggerWatchRecords",
-   "version": 3,
-   "parameters": {
-    "__IMTCONN__": 12717086,
-    "base": "appheB2DQ5rfWAbk1",
-    "table": "tblV8ntZ1KYYko6in",
-    "config": {
-     "triggerField": "Created",
-     "labelField": "Request"
-    },
-    "maxRecords": 5,
-    "formula": "NOT({Processed})",
-    "useColumnId": false
-   },
-   "mapper": {},
-   "metadata": {
-    "designer": {
-     "x": 0,
-     "y": 0
+  "name": "NDCE TEST - A: Intake request to draft",
+  "metadata": {
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": true,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
     }
-   }
   },
-  {
-   "id": 20,
-   "module": "http:MakeRequest",
-   "version": 4,
-   "parameters": {
-    "authenticationType": "noAuth"
-   },
-   "mapper": {
-    "url": "https://raw.githubusercontent.com/vernondoku/no-drop-content-engine/3d8e20ac27d361a228e29984d4bb794a1cae2c5b/dist/make_code_module.py",
-    "method": "get",
-    "headers": [],
-    "queryParameters": [],
-    "contentType": "",
-    "parseResponse": false,
-    "stopOnHttpError": true,
-    "allowRedirects": true,
-    "shareCookies": false,
-    "requestCompressedContent": true
-   },
-   "metadata": {
-    "designer": {
-     "x": 150,
-     "y": 250
-    }
-   }
-  },
-  {
-   "id": 2,
-   "module": "airtable:makeApiCall",
-   "version": 3,
-   "parameters": {
-    "__IMTCONN__": 12717086
-   },
-   "mapper": {
-    "url": "v0/appheB2DQ5rfWAbk1/tblV8ntZ1KYYko6in/{{1.id}}",
-    "method": "GET",
-    "headers": [],
-    "qs": []
-   },
-   "metadata": {
-    "designer": {
-     "x": 300,
-     "y": 0
-    }
-   }
-  },
-  {
-   "id": 3,
-   "module": "airtable:makeApiCall",
-   "version": 3,
-   "parameters": {
-    "__IMTCONN__": 12717086
-   },
-   "mapper": {
-    "url": "v0/appheB2DQ5rfWAbk1/tbllcNqIY2gldQnc8",
-    "method": "GET",
-    "headers": [],
-    "qs": [
-     {
-      "key": "filterByFormula",
-      "value": "AND({Drive ID}='{{2.body.fields.`Drive ID`}}', {Drive File ID}='{{2.body.fields.`Drive File ID`}}')"
-     }
-    ]
-   },
-   "metadata": {
-    "designer": {
-     "x": 600,
-     "y": 0
-    }
-   }
-  },
-  {
-   "id": 4,
-   "module": "code:ExecuteCode",
-   "version": 0,
-   "parameters": {},
-   "mapper": {
-    "language": "python",
-    "inputFormat": "string",
-    "input": [
-     {
-      "name": "action",
-      "value": "intake_and_draft"
-     },
-     {
-      "name": "request",
-      "value": "{{2.body}}"
-     },
-     {
-      "name": "assets",
-      "value": "{{3.body.records}}"
-     },
-     {
-      "name": "table_ids",
-      "value": "{\"Assets\": \"tbllcNqIY2gldQnc8\", \"Content Versions\": \"tblEiKI3EZLQJV8ed\", \"Approvals\": \"tblIOOPcESqekrneO\", \"Delivery Jobs\": \"tblu757ZRwZvLv65S\", \"Run Events\": \"tblNtqpbNp3BZ2O1v\", \"Staging Outbox\": \"tbltcYDjluFwWY82C\", \"Intake Requests\": \"tblV8ntZ1KYYko6in\"}"
-     }
-    ],
-    "codeStringPython": "{{toString(20.data)}}"
-   },
-   "metadata": {
-    "designer": {
-     "x": 900,
-     "y": 0
-    }
-   }
-  },
-  {
-   "id": 5,
-   "module": "builtin:BasicFeeder",
-   "version": 1,
-   "parameters": {},
-   "mapper": {
-    "array": "{{4.result.api_calls}}"
-   },
-   "metadata": {
-    "designer": {
-     "x": 1200,
-     "y": 0
-    }
-   }
-  },
-  {
-   "id": 30,
-   "module": "builtin:BasicRouter",
-   "version": 1,
-   "parameters": {},
-   "mapper": null,
-   "routes": [
+  "flow": [
     {
-     "flow": [
-      {
-       "id": 6,
-       "module": "airtable:makeApiCall",
-       "version": 3,
-       "parameters": {
-        "__IMTCONN__": 12717086
-       },
-       "mapper": {
-        "url": "v0/appheB2DQ5rfWAbk1{{5.path}}",
-        "method": "POST",
-        "headers": [
-         {
-          "key": "Content-Type",
-          "value": "application/json"
-         }
-        ],
-        "qs": [],
-        "body": "{{5.body}}"
-       },
-       "metadata": {
+      "id": 1,
+      "module": "airtable:TriggerWatchRecords",
+      "version": 3,
+      "parameters": {
+        "__IMTCONN__": 12717086,
+        "base": "appheB2DQ5rfWAbk1",
+        "table": "tblV8ntZ1KYYko6in",
+        "config": {
+          "triggerField": "Updated",
+          "labelField": "Request"
+        },
+        "maxRecords": 5,
+        "formula": "AND(NOT({Processed}), OR({Drive File ID}, {Share Link}), {Permission}, OR({Source} != 'drive_folder', {Ready}))",
+        "useColumnId": false
+      },
+      "mapper": {},
+      "metadata": {
         "designer": {
-         "x": 1800,
-         "y": -150
+          "x": 0,
+          "y": 0
         }
-       },
-       "filter": {
-        "name": "POST only",
-        "conditions": [
-         [
-          {
-           "a": "{{5.method}}",
-           "o": "text:equal",
-           "b": "POST"
-          }
-         ]
-        ]
-       }
       }
-     ]
     },
     {
-     "flow": [
-      {
-       "id": 26,
-       "module": "airtable:makeApiCall",
-       "version": 3,
-       "parameters": {
-        "__IMTCONN__": 12717086
-       },
-       "mapper": {
-        "url": "v0/appheB2DQ5rfWAbk1{{5.path}}",
-        "method": "PATCH",
-        "headers": [
-         {
-          "key": "Content-Type",
-          "value": "application/json"
-         }
-        ],
-        "qs": [],
-        "body": "{{5.body}}"
-       },
-       "metadata": {
+      "id": 20,
+      "module": "http:MakeRequest",
+      "version": 4,
+      "parameters": {
+        "authenticationType": "noAuth"
+      },
+      "mapper": {
+        "url": "https://raw.githubusercontent.com/vernondoku/no-drop-content-engine/a54e147f53736da6d08e1f994576cdbb8dfa1629/dist/make_code_module.py",
+        "method": "get",
+        "headers": [],
+        "queryParameters": [],
+        "contentType": "",
+        "parseResponse": false,
+        "stopOnHttpError": true,
+        "allowRedirects": true,
+        "shareCookies": false,
+        "requestCompressedContent": true
+      },
+      "metadata": {
         "designer": {
-         "x": 1800,
-         "y": 150
+          "x": 150,
+          "y": 250
         }
-       },
-       "filter": {
-        "name": "PATCH only",
-        "conditions": [
-         [
-          {
-           "a": "{{5.method}}",
-           "o": "text:equal",
-           "b": "PATCH"
-          }
-         ]
-        ]
-       }
       }
-     ]
+    },
+    {
+      "id": 2,
+      "module": "airtable:makeApiCall",
+      "version": 3,
+      "parameters": {
+        "__IMTCONN__": 12717086
+      },
+      "mapper": {
+        "url": "v0/appheB2DQ5rfWAbk1/tblV8ntZ1KYYko6in/{{1.id}}",
+        "method": "GET",
+        "headers": [],
+        "qs": []
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "airtable:makeApiCall",
+      "version": 3,
+      "parameters": {
+        "__IMTCONN__": 12717086
+      },
+      "mapper": {
+        "url": "v0/appheB2DQ5rfWAbk1/tbllcNqIY2gldQnc8",
+        "method": "GET",
+        "headers": [],
+        "qs": [
+          {
+            "key": "filterByFormula",
+            "value": "AND({Drive ID}='{{2.body.fields.`Drive ID`}}', {Drive File ID}='{{2.body.fields.`Drive File ID`}}')"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "code:ExecuteCode",
+      "version": 0,
+      "parameters": {},
+      "mapper": {
+        "language": "python",
+        "inputFormat": "string",
+        "input": [
+          {
+            "name": "action",
+            "value": "intake_and_draft"
+          },
+          {
+            "name": "request",
+            "value": "{{2.body}}"
+          },
+          {
+            "name": "assets",
+            "value": "{{3.body.records}}"
+          },
+          {
+            "name": "table_ids",
+            "value": "{\"Assets\": \"tbllcNqIY2gldQnc8\", \"Content Versions\": \"tblEiKI3EZLQJV8ed\", \"Approvals\": \"tblIOOPcESqekrneO\", \"Delivery Jobs\": \"tblu757ZRwZvLv65S\", \"Run Events\": \"tblNtqpbNp3BZ2O1v\", \"Staging Outbox\": \"tbltcYDjluFwWY82C\", \"Intake Requests\": \"tblV8ntZ1KYYko6in\"}"
+          }
+        ],
+        "codeStringPython": "{{toString(20.data)}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0
+        }
+      }
+    },
+    {
+      "id": 5,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{4.result.api_calls}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0
+        }
+      }
+    },
+    {
+      "id": 30,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "parameters": {},
+      "mapper": null,
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 6,
+              "module": "airtable:makeApiCall",
+              "version": 3,
+              "parameters": {
+                "__IMTCONN__": 12717086
+              },
+              "mapper": {
+                "url": "v0/appheB2DQ5rfWAbk1{{5.path}}",
+                "method": "POST",
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "qs": [],
+                "body": "{{5.body}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1800,
+                  "y": -150
+                }
+              },
+              "filter": {
+                "name": "POST only",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{5.method}}",
+                      "o": "text:equal",
+                      "b": "POST"
+                    }
+                  ]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 26,
+              "module": "airtable:makeApiCall",
+              "version": 3,
+              "parameters": {
+                "__IMTCONN__": 12717086
+              },
+              "mapper": {
+                "url": "v0/appheB2DQ5rfWAbk1{{5.path}}",
+                "method": "PATCH",
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "qs": [],
+                "body": "{{5.body}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1800,
+                  "y": 150
+                }
+              },
+              "filter": {
+                "name": "PATCH only",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{5.method}}",
+                      "o": "text:equal",
+                      "b": "PATCH"
+                    }
+                  ]
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "metadata": {
+        "designer": {
+          "x": 1500,
+          "y": 0
+        }
+      }
     }
-   ],
-   "metadata": {
-    "designer": {
-     "x": 1500,
-     "y": 0
-    }
-   }
-  }
- ]
+  ]
 }

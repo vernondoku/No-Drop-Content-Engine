@@ -80,3 +80,18 @@ Each uses one Code module with the combined actions `intake_and_draft` / `review
 fetched at run time from this repo's `dist/make_code_module.py` **pinned to a commit SHA**, so
 it can't change underneath the scenario. After a code change: rebuild, push, then point the
 HTTP module's URL at the new SHA.
+
+## Drive folder pickup (scenario C, added 2026-12-07)
+
+- Scenario C (7343480, on-demand, inactive): watches the Google Drive folder
+  "No Drop Content Engine TEST - intake" (`1QFPSvqcREGK7Fsy-A6MRXQqwd5JM5x-m`), skips non-video files,
+  reads the clip's duration, and creates an Intake Requests row with Source = `drive_folder`,
+  Drive ID = folder ID, Drive File ID, Duration Sec and Share Link. Permission is left empty.
+- Staff then fill Permission, Evidence Type/Reference, Dog Name and Notes on that row and tick **Ready**.
+- Scenario A now triggers on the `Updated` field with
+  `AND(NOT({Processed}), OR({Drive File ID}, {Share Link}), {Permission}, OR({Source} != 'drive_folder', {Ready}))`,
+  so form rows run straight away and folder rows wait for Ready.
+- Form rows may paste a **Share Link** instead of a file ID; the engine pulls the ID out of `/d/<id>`
+  or `?id=<id>` and defaults Drive ID to the brand's `default_drive_id` (the TEST folder). It writes the
+  resolved IDs back to the request row.
+- The Drive connection (12725796) is read-only (`drive.readonly`).
