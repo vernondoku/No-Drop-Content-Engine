@@ -69,3 +69,14 @@ settings > Sequential processing = on), so two runs never write the same key at 
 - Google Drive "Get a file" for real metadata (needs your go-ahead on which drives).
 - An AI step for drafts.
 - Any provider draft or publishing step. Not planned for the pilot without separate approval.
+
+## Built in Make (2026-12-07)
+
+Folder "No Drop Content Engine (TEST)", both **inactive**, sequential processing on:
+- `NDCE TEST - A: Intake request to draft` (blueprint `make/blueprints/scenario_a.json`)
+- `NDCE TEST - B: Review decision to staging outbox` (blueprint `make/blueprints/scenario_b.json`)
+
+Each uses one Code module with the combined actions `intake_and_draft` / `review`. The code is
+fetched at run time from this repo's `dist/make_code_module.py` **pinned to a commit SHA**, so
+it can't change underneath the scenario. After a code change: rebuild, push, then point the
+HTTP module's URL at the new SHA.
