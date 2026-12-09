@@ -209,6 +209,36 @@ class Duplicates(unittest.TestCase):
         self.assertEqual(asset_count(eng), 1)
         self.assertEqual(eng.store.events()[-1].outcome, "duplicate_suppressed")
 
+    def test_resubmitted_file_with_new_notes_is_held_not_merged(self):
+        eng = make_engine()
+        a1 = eng.intake(fixture("01_approved"))
+        sub = fixture("01_approved")
+        sub["known_context"] = dict(sub["known_context"], notes="Different notes this time.")
+        with self.assertRaises(Blocked) as cm:
+            eng.intake(sub)
+        self.assertIn("resubmitted_with_changes", cm.exception.reasons)
+        self.assertIn("changed: known_context", cm.exception.reasons)
+        self.assertEqual(asset_count(eng), 1)
+        self.assertEqual(eng.store.get_asset(a1.asset_id).known_context, fixture("01_approved")["known_context"])
+
+    def test_resubmitted_file_with_new_permission_is_held(self):
+        eng = make_engine()
+        eng.intake(fixture("01_approved"))
+        sub = fixture("01_approved")
+        sub["permission"] = "unknown"
+        with self.assertRaises(Blocked) as cm:
+            eng.intake(sub)
+        self.assertIn("changed: permission", cm.exception.reasons)
+
+    def test_invalid_intake_says_why(self):
+        eng = make_engine()
+        sub = fixture("01_approved")
+        sub["drive_id"] = None
+        with self.assertRaises(Blocked) as cm:
+            eng.intake(sub)
+        self.assertEqual(cm.exception.reasons[0], "invalid_intake")
+        self.assertIn("drive_id", cm.exception.reasons[1])
+
     def test_delivery_replay_creates_one_outbox_item(self):
         outbox = StagingOutbox()
         eng = make_engine(outbox=outbox)

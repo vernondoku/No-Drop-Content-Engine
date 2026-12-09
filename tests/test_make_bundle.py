@@ -318,6 +318,18 @@ class CombinedActions(unittest.TestCase):
                 version = next(iter(self.m.db["Content Versions"].values()))
                 self.assertIn('"duration_sec": 153', json.dumps(version).replace('\\"', '"'))
 
+    def test_resubmitted_known_file_with_new_notes_is_held(self):
+        rid1 = self.form_request(**{"Evidence Type": "signed_release", "Evidence Reference": "r-1"})
+        self.assertTrue(self.scenario_a(rid1)["ok"])
+        rid2 = self.form_request(**{"Evidence Type": "signed_release", "Evidence Reference": "r-1",
+                                    "Notes": "New notes for the same clip."})
+        a = self.scenario_a(rid2)
+        self.assertFalse(a["ok"])
+        self.assertIn("resubmitted_with_changes", a["reasons"])
+        self.assertEqual(len(self.m.db["Assets"]), 1)
+        self.assertEqual(len(self.m.db["Content Versions"]), 1)
+        self.assertIn("resubmitted_with_changes", self.m.db["Intake Requests"][rid2]["Result"])
+
     def test_unreadable_share_link_is_held(self):
         rid = self.form_request(**{"Drive ID": "", "Drive File ID": "", "Share Link": "https://example.com/x",
                                    "Evidence Type": "signed_release", "Evidence Reference": "r-1"})

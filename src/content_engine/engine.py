@@ -17,6 +17,20 @@ from .ports import ContentModel, DriveSource, Outbox, ProviderTimeout, WorkStore
 from .schema import ValidationError, validate_draft_output, validate_intake
 
 
+def _changed_details(asset: "Asset", sub: dict[str, Any]) -> list[str]:
+    """Which staff-supplied details differ between a cataloged asset and a new submission."""
+    changed = []
+    if asset.permission.value != sub["permission"]:
+        changed.append("permission")
+    if list(asset.evidence) != list(sub["evidence"]):
+        changed.append("evidence")
+    if bool(asset.privacy_flag) != bool(sub["privacy_flag"]):
+        changed.append("privacy_flag")
+    if dict(asset.known_context) != dict(sub["known_context"]):
+        changed.append("known_context")
+    return changed
+
+
 class Blocked(Exception):
     """A fail-closed refusal. `reasons` are reason codes shown to the operator."""
 
@@ -88,7 +102,7 @@ class Engine:
             validate_intake(submission)
         except ValidationError as e:
             self._event("intake", "blocked", submission.get("brand_id"), None, ErrorClass.BLOCKED, str(e))
-            raise Blocked("intake", ["invalid_intake"]) from e
+            raise Blocked("intake", ["invalid_intake", f"detail: {e}"]) from e
         brand = self._brand(submission["brand_id"])
         src = SourceRef(submission["drive_id"], submission["file_id"])
         if src.drive_id not in brand.allowed_drive_ids:
@@ -99,6 +113,14 @@ class Engine:
         key = keys.intake_key(brand.brand_id, src.drive_id, src.file_id)
         existing = self.store.get_asset_by_intake_key(key)
         if existing is not None:
+            changed = _changed_details(existing, submission)
+            if changed:
+                # Same file sent again with different permission, proof or notes. Never overwrite
+                # the cataloged record silently: hold it so a person decides which details stand.
+                detail = "resubmitted_with_changes:" + ",".join(changed)
+                self._event("intake", "blocked", brand.brand_id, existing.asset_id, ErrorClass.BLOCKED, detail)
+                raise Blocked("intake", ["resubmitted_with_changes", f"changed: {', '.join(changed)}",
+                                         f"existing_asset: {existing.asset_id}"])
             self._event("intake", "duplicate_suppressed", brand.brand_id, existing.asset_id)
             return existing
 
