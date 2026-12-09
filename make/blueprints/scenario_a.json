@@ -47,7 +47,7 @@
         "authenticationType": "noAuth"
       },
       "mapper": {
-        "url": "https://raw.githubusercontent.com/vernondoku/no-drop-content-engine/5314c10faf006cb47a63584135cc41a2bec08220/dist/make_code_module.py",
+        "url": "https://raw.githubusercontent.com/vernondoku/no-drop-content-engine/3438e34bdcfb8b9c843c7b0baf1faf94301bd5c5/dist/make_code_module.py",
         "method": "get",
         "headers": [],
         "queryParameters": [],
@@ -99,7 +99,7 @@
         "qs": [
           {
             "key": "filterByFormula",
-            "value": "AND({Drive ID}='{{2.body.fields.`Drive ID`}}', {Drive File ID}='{{2.body.fields.`Drive File ID`}}')"
+            "value": "OR(AND('{{2.body.fields.`Drive File ID`}}' != '', {Drive File ID}='{{2.body.fields.`Drive File ID`}}'), AND('{{2.body.fields.`Share Link`}}' != '', FIND({Drive File ID}, '{{2.body.fields.`Share Link`}}') > 0))"
           }
         ]
       },
